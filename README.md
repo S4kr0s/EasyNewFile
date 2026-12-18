@@ -30,8 +30,9 @@ toolbar button and the keyboard shortcuts work everywhere, the top of a drive in
    and notarized, so macOS opens it without warnings.
 3. **First launch:** EasyNewFile adds itself to Login Items (needed for the shortcuts; you can turn this off
    in Settings) and opens its Settings. The **General** tab shows what to turn on:
-   - **Finder extension:** System Settings › General › Login Items & Extensions › File Providers & Finder
-     extensions › **EasyNewFile**. Usually it is on already.
+   - **Finder extension:** turn it on, or the right-click menu stays empty. **Open Extension Settings** in
+     the General tab takes you to System Settings › General › Login Items & Extensions › File Providers &
+     Finder extensions; switch on **EasyNewFile** there.
    - **Control Finder** (Automation): asked the first time you use a shortcut or the toolbar button, so
      EasyNewFile can ask Finder which folder is open.
    - **Accessibility** (optional): lets EasyNewFile press Return in Finder so a new file's name is ready to
@@ -112,8 +113,7 @@ swift test                     # unit tests
 ```
 
 The Finder extension and the app share their settings through the app group `J82ZL7RLSF.de.sakros.EasyNewFile`,
-so the extension only works when both are signed by that team. Ad-hoc builds compile and run, but Finder
-won't show the menu.
+so both must be signed by that team. In an ad-hoc build the extension can't share settings with the app.
 
 - `Sources/EasyNewFileCore`: actions, settings, requests and file naming (unit-tested; used by both)
 - `Sources/EasyNewFile`: the menu bar app; runs every action

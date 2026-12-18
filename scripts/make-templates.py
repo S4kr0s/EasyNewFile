@@ -48,8 +48,15 @@ def main():
     workbook.save(OUT / "Empty.xlsx")
 
     presentation = pptx.Presentation()
-    presentation.slide_width = pptx.util.Emu(12192000)  # 16:9, like a new PowerPoint presentation
+    # 16:9, like a new PowerPoint presentation. python-pptx's default is 4:3, so its master and layout
+    # placeholders are stretched horizontally to stay centred.
+    scale = 12192000 / presentation.slide_width
+    presentation.slide_width = pptx.util.Emu(12192000)
     presentation.slide_height = pptx.util.Emu(6858000)
+    for part in [presentation.slide_master, *presentation.slide_layouts]:
+        for shape in part.shapes:
+            if shape.width:
+                shape.left, shape.width = round(shape.left * scale), round(shape.width * scale)
     presentation._element.sldSz.attrib.pop("type", None)  # python-pptx's default says screen4x3
     clear_office(presentation.core_properties)
     presentation.save(OUT / "Empty.pptx")
