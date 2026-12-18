@@ -1,0 +1,19 @@
+#!/usr/bin/env zsh
+# Fails unless every repository Package.resolved pins can be fetched anonymously at its pinned revision.
+set -euo pipefail
+cd "${0:A:h:h}"
+GIT=${GIT:-git}
+[[ -f Package.resolved ]] || { print -u2 "check-dependencies: Package.resolved is missing"; exit 1; }
+urls=(${(f)"$(python3 -c 'import json; [print(p["location"], p["state"]["revision"]) for p in json.load(open("Package.resolved")).get("pins", [])]')"})
+(( ${#urls} )) || { print -u2 "check-dependencies: Package.resolved pins nothing"; exit 1; }
+failed=0 n=0 SCRATCH=$(mktemp -d); trap 'rm -rf "$SCRATCH"' EXIT
+for pin in $urls; do
+    url=${pin% *} rev=${pin##* } repo=$SCRATCH/$(( ++n )).git
+    git init -q --bare "$repo"
+    if GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/usr/bin/false "$GIT" -c credential.helper= --git-dir="$repo" fetch -q --depth 1 "$url" "$rev" >/dev/null 2>&1; then
+        echo "check-dependencies: $url is readable at $rev"
+    else
+        print -u2 "check-dependencies: $url cannot be read at $rev without a token; make it public (and keep that commit) before releasing"; failed=1
+    fi
+done
+exit $failed
