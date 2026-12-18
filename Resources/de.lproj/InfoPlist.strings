@@ -1,0 +1,4 @@
+/* Info.plist text Finder shows (Get Info). */
+
+"NSHumanReadableCopyright" = "Von Sakros. GPL-3.0.";
+"NSAppleEventsUsageDescription" = "EasyNewFile fragt den Finder, welcher Ordner offen und was ausgewählt ist, damit die Tastenkürzel mit den richtigen Dateien arbeiten.";

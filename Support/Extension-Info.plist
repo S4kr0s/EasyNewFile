@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key><string>EasyNewFile</string>
+	<key>CFBundleDisplayName</key><string>EasyNewFile</string>
+	<key>CFBundleIdentifier</key><string>de.sakros.EasyNewFile.Finder</string>
+	<key>CFBundleExecutable</key><string>EasyNewFileFinder</string>
+	<key>CFBundlePackageType</key><string>XPC!</string>
+	<key>CFBundleShortVersionString</key><string>0.0.0</string>
+	<key>CFBundleVersion</key><string>0</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
+	<key>LSMinimumSystemVersion</key><string>15.0</string>
+	<key>NSHumanReadableCopyright</key><string>Made by Sakros. GPL-3.0.</string>
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key><string>com.apple.FinderSync</string>
+		<key>NSExtensionPrincipalClass</key><string>EasyNewFileFinderSync</string>
+		<key>NSExtensionAttributes</key><dict/>
+	</dict>
+</dict>
+</plist>
