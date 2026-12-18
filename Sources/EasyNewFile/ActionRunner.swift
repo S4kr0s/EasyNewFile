@@ -21,7 +21,13 @@ import UniformTypeIdentifiers
             Diagnostics.logger.error("Ignored a request for an unknown action")
             return
         }
-        run(action, in: request.context)
+        var context = request.context
+        // The toolbar button outside the watched folders: Finder didn't say which folder is open.
+        if context.folder == nil && context.items.isEmpty {
+            guard let folder = FinderBridge.currentContext()?.folder else { NSSound.beep(); return }
+            context.folder = folder
+        }
+        run(action, in: context)
     }
 
     func run(_ action: Action, in context: Context) {

@@ -193,7 +193,9 @@ if (( INSTALL )); then
         [[ -x $LSREGISTER ]] && "$LSREGISTER" -u "${APP:A}" >/dev/null 2>&1 || true
         pluginkit -r "${APP:A}/Contents/PlugIns/EasyNewFileFinder.appex" >/dev/null 2>&1 || true
         pluginkit -a "$TARGET/Contents/PlugIns/EasyNewFileFinder.appex" >/dev/null 2>&1 || true
-        pluginkit -e use -i de.sakros.EasyNewFile.Finder >/dev/null 2>&1 || true
     fi
-    ${=OPEN:-open} "$TARGET" || { sleep 1; ${=OPEN:-open} "$TARGET"; }; echo "Installed and launched $TARGET"
+    ${=OPEN:-open} "$TARGET" || { sleep 1; ${=OPEN:-open} "$TARGET"; }
+    # Turn the extension on once Launch Services knows the new copy (a fresh install starts with it off).
+    [[ -z ${PKILL:-} ]] && { sleep 2; pluginkit -e use -i de.sakros.EasyNewFile.Finder >/dev/null 2>&1 || true; }
+    echo "Installed and launched $TARGET"
 fi

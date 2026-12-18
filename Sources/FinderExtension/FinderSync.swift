@@ -1,7 +1,6 @@
 import Cocoa
 import FinderSync
 import EasyNewFileCore
-import UniformTypeIdentifiers
 import os
 
 private let log = Logger(subsystem: "de.sakros.EasyNewFile", category: "finder")
@@ -13,6 +12,8 @@ final class FinderSync: FIFinderSync {
     private let store = SharedStore()
     /// Menu item tags point into this list, filled each time a menu is built.
     private static var menuActions: [UUID] = []
+    /// Whether the last menu was for empty space or the toolbar (so a click ignores any selection).
+    private static var menuIsForFolder = false
 
     override init() {
         super.init()
@@ -46,9 +47,13 @@ final class FinderSync: FIFinderSync {
         let context: Context
         switch menuKind {
         case .contextualMenuForContainer, .toolbarItemMenu:
-            context = Context(folder: controller.targetedURL(), items: [])
+            // Outside the watched folders (the top of a drive) Finder doesn't say which folder is open; the
+            // app then asks Finder itself. Any folder stands in for deciding what to show.
+            context = Context(folder: controller.targetedURL() ?? URL(fileURLWithPath: "/"), items: [])
+            Self.menuIsForFolder = true
         case .contextualMenuForItems:
             context = Context(folder: controller.targetedURL(), items: controller.selectedItemURLs() ?? [])
+            Self.menuIsForFolder = false
         default:
             return nil
         }
@@ -62,7 +67,7 @@ final class FinderSync: FIFinderSync {
             let sub = NSMenu(title: Strings.newSubmenu.string)
             for action in newFiles { sub.addItem(item(for: action, tag: shown.firstIndex(of: action)!, icons: config.showIcons)) }
             let parent = NSMenuItem(title: Strings.newSubmenu.string, action: nil, keyEquivalent: "")
-            if config.showIcons { parent.image = NSImage(systemSymbolName: "doc.badge.plus", accessibilityDescription: nil) }
+            if config.showIcons { parent.image = Self.symbol("doc.badge.plus") }
             parent.submenu = sub
             menu.addItem(parent)
         }
@@ -80,30 +85,63 @@ final class FinderSync: FIFinderSync {
         return item
     }
 
+    /// Finder draws menu images as templates, so colored file and app icons would turn into black shapes.
+    /// SF Symbols marked as templates follow the menu's light or dark look.
     private func icon(for action: Action) -> NSImage? {
-        let image: NSImage?
         switch action.kind {
         case .newFile:
-            image = NSWorkspace.shared.icon(for: UTType(filenameExtension: action.fileExtension) ?? .data)
-        case .openWith, .openTerminal:
-            image = NSWorkspace.shared.icon(forFile: action.resolvedAppPath)
-        case .copyPath, .copyFolderPath:
-            image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: nil)
-        case .openWithChooser:
-            image = NSImage(systemSymbolName: "arrow.up.forward.app", accessibilityDescription: nil)
+            switch action.fileExtension.lowercased() {
+            case "txt": return Self.symbol("doc.text")
+            case "md", "markdown": return Self.symbol("number")
+            case "docx", "doc", "rtf", "pages": return Self.symbol("doc.richtext")
+            case "xlsx", "xls", "csv", "numbers": return Self.symbol("tablecells")
+            case "pptx", "ppt", "key": return Self.symbol("rectangle.on.rectangle")
+            case "json", "html", "xml", "swift", "py", "js", "ts", "sh": return Self.symbol("chevron.left.forwardslash.chevron.right")
+            default: return Self.symbol("doc")
+            }
+        case .openTerminal: return Self.symbol("terminal")
+        case .openWith: return Self.symbol("arrow.up.forward.app")
+        case .copyPath: return Self.symbol("doc.on.clipboard")
+        case .copyFolderPath: return Self.symbol("folder")
+        case .openWithChooser: return Self.symbol("square.grid.2x2")
         }
-        image?.size = NSSize(width: 16, height: 16)
+    }
+
+    /// Finder gets the menu as a copy and ignores isTemplate, so a template symbol stays black in dark mode.
+    /// Draw each symbol as a bitmap in the menu text colour of the current appearance instead.
+    private static func symbol(_ name: String) -> NSImage? {
+        guard let base = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)) else { return nil }
+        let color = isDark ? NSColor(white: 1, alpha: 0.88) : NSColor(white: 0, alpha: 0.8)
+        let size = base.size, scale: CGFloat = 2
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        let rect = NSRect(origin: .zero, size: size)
+        base.draw(in: rect)
+        color.set()
+        rect.fill(using: .sourceAtop)
+        NSGraphicsContext.restoreGraphicsState()
+        let image = NSImage(size: size)
+        image.addRepresentation(rep)
         return image
+    }
+
+    private static var isDark: Bool {
+        if let app = NSApp { return app.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+        return UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
     }
 
     @objc private func run(_ sender: NSMenuItem) {
         let controller = FIFinderSyncController.default()
         guard Self.menuActions.indices.contains(sender.tag) else { return }
         let id = Self.menuActions[sender.tag]
-        let items = controller.selectedItemURLs() ?? []
-        let folder = controller.targetedURL()
-        // A click on empty space has no selection; Finder may still report the previously selected items.
-        let context = Context(folder: folder, items: items.contains(where: { $0 == folder }) ? [] : items)
+        // A click on empty space or the toolbar works on the folder; Finder may still report a selection.
+        let items = Self.menuIsForFolder ? [] : controller.selectedItemURLs() ?? []
+        let context = Context(folder: controller.targetedURL(), items: items)
         guard let token = store.token,
               let url = Request(token: token, actionID: id, context: context).url else {
             log.error("No request token; is EasyNewFile installed and opened once?")
